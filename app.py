@@ -1,15 +1,16 @@
 import os
 
 from cs50 import SQL
-from flask import Flask, flash, redirect, render_template, request, session
+from flask import Flask, redirect, render_template, request, session
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 
 
 from helpers import apology, login_required, lookup, usd
 
-# Configure application eme
+# Configure application 
 app = Flask(__name__)
 
 # Custom filter
@@ -23,6 +24,8 @@ Session(app)
 # Configure library
 db = SQL("sqlite:///finance.db")
 
+if __name__ == "__main__":
+    app.run(debug=True)
 
 @app.after_request
 def after_request(response):
@@ -37,31 +40,31 @@ def after_request(response):
 @login_required
 def index():
     """Show portfolio of stocks"""
-    if request.method == "GET":
+    stocks = db.execute("SELECT symbol, shares FROM user_stocks WHERE user_id = ? AND shares > 0", session["user_id"])
+    user_info = db.execute("SELECT cash, username FROM users WHERE id = ?", session["user_id"])
+    
+    cash = user_info[0]["cash"]
+    name = user_info[0]["username"]
 
-        user = db.execute("SELECT symbol, shares FROM user_stocks WHERE user_id = ? AND shares > 0", session["user_id"])
-        user_cash = db.execute("SELECT cash FROM users WHERE id = ?", session["user_id"])
-        cash = user_cash[0]["cash"]
+    portfolio = []
+    grand_total = cash
 
-        portfolio = []
-        grand_total = cash
-
-        for stock in user:
-            symbol = lookup(stock["symbol"])["symbol"]
+    for stock in stocks:
+        quote = lookup(stock["symbol"])
+        if quote:
             quantity = stock["shares"]
-            price = lookup(symbol)["price"]
-            total_price = price * quantity
+            total_price = quote["price"] * quantity
 
             portfolio.append({
-                "symbol": symbol,
+                "symbol": quote["symbol"],
                 "shares": quantity,
-                "price": usd(price),
+                "price": usd(quote["price"]),
                 "total": usd(total_price)
             })
 
             grand_total += total_price
 
-        return render_template("index.html", portfolio=portfolio, cash=usd(cash), grand_total=usd(grand_total))
+    return render_template("index.html", portfolio=portfolio, cash=usd(cash), grand_total=usd(grand_total), username=name)
 
 
 @app.route("/buy", methods=["GET", "POST"])
@@ -126,13 +129,19 @@ def buy():
 @app.route("/history")
 @login_required
 def history():
-    if request.method == "GET":
-        history = db.execute(
-            "SELECT symbol, shares, price, transacted FROM history "
-            "WHERE user_id = ? ORDER BY transacted DESC",
-            session["user_id"]
-        )
-        return render_template("history.html", history=history)
+    trades = db.execute(
+        "SELECT symbol, shares, price, transacted FROM history "
+        "WHERE user_id = ? ORDER BY transacted DESC",
+        session["user_id"]
+    )
+
+    deposits = db.execute(
+        "SELECT bank_type, amount, transacted FROM deposits "
+        "WHERE user_id = ? ORDER BY transacted DESC",
+        session["user_id"]
+    )
+
+    return render_template("history.html", trades=trades, deposits=deposits)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -300,3 +309,64 @@ def sell():
     else:
         symbols = db.execute("SELECT symbol FROM user_stocks WHERE user_id = ? AND shares > 0", session["user_id"])
         return render_template("sell.html", symbols=symbols)
+
+# Account number lengths per bank (digits only).
+# Double-check these against each bank's official info. As far as I know,
+# BDO is commonly 12 digits and BPI 10, so your mapping may be swapped.
+BANK_ACCOUNT_LENGTHS = {"BDO": 12, "BPI": 10, "Metrobank": 13}
+
+
+def is_valid_bank_account(bank_type, number):
+    expected_len = BANK_ACCOUNT_LENGTHS.get(bank_type)
+    return (
+        expected_len is not None
+        and number.isascii()
+        and number.isdigit()
+        and len(number) == expected_len
+    )
+
+
+@app.route("/wallet", methods=["GET", "POST"])
+@login_required
+def wallet():
+    if request.method == "POST":
+        # Strip spaces/dashes people often type, e.g. "1234-5678-90"
+        bank_no = (request.form.get("bank_no") or "").replace(" ", "").replace("-", "")
+        bank_type = request.form.get("bank_type")
+        deposited_amount = request.form.get("cash_amount_added")
+
+        if not bank_type or bank_type not in BANK_ACCOUNT_LENGTHS:
+            return apology("Must provide bank type", 403)
+
+        if not bank_no:
+            return apology("Must provide a bank number", 403)
+
+        if not is_valid_bank_account(bank_type, bank_no):
+            return apology(
+                f"{bank_type} account numbers must be "
+                f"{BANK_ACCOUNT_LENGTHS[bank_type]} digits", 400
+            )
+
+        if not deposited_amount:
+            return apology("Must provide amount to deposit", 403)
+
+        try:
+            amount = Decimal(deposited_amount)
+        except InvalidOperation:
+            return apology("Must provide a valid amount to deposit", 400)
+
+        if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
+            return apology("Must provide a valid amount to deposit", 400)
+
+        amount = float(amount)
+
+        db.execute("UPDATE users SET cash = cash + ? WHERE id = ?",
+                   amount, session["user_id"])
+        db.execute(
+            "INSERT INTO deposits (user_id, bank_type, amount, transacted) VALUES (?, ?, ?, ?)",
+            session["user_id"], bank_type, amount, datetime.now()
+        )
+
+        return redirect("/")
+    else:
+        return render_template("wallet.html", bank_types=list(BANK_ACCOUNT_LENGTHS))

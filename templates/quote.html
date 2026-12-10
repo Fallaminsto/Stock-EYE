@@ -1,14 +1,16 @@
-{% extends "layout.html" %}
-
-{% block title %}
-    Quote
-{% endblock %}
-
-{% block main %}
-    <form action="/quote" method="post">
-        <div class="mb-3">
-            <input autocomplete="off" autofocus class="form-control mx-auto w-auto" type="text" placeholder="Stock Symbol" name="symbol">
-        </div>
-        <button class="btn btn-primary" type="submit">Quote</button>
-    </form>
+{% extends "layout.html" %} {% block title %} Quote {% endblock %} {% block main %}
+<h3 class="mb-5">Search a stock symbol</h3>
+<form action="/quote" method="post">
+  <div class="mb-3">
+    <input
+      autocomplete="off"
+      autofocus
+      class="form-control mx-auto w-auto"
+      type="text"
+      placeholder="Stock Symbol"
+      name="symbol"
+    />
+  </div>
+  <button class="btn btn-primary" type="submit">Quote</button>
+</form>
 {% endblock %}

@@ -1,41 +1,37 @@
-{% extends "layout.html" %}
+{% extends "layout.html" %} {% block title %} Home {% endblock %} {% block main %}
 
-{% block title %}
-    Home
-{% endblock %}
-
-{% block main %}
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Symbol</th>
-                <th>Shares</th>
-                <th>Price</th>
-                <th>TOTAL</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for user_info in portfolio %}
-                <tr>
-                    <td>{{ user_info.symbol }}</td>
-                    <td>{{ user_info.shares }}</td>
-                    <td>{{ user_info.price }}</td>
-                    <td>{{ user_info.total }}</td>
-                </tr>
-            {% endfor %}
-            <tr>
-                <td></td>
-                <td></td>
-                <td><strong>CASH</strong></td>
-                <td>{{ cash }}</td>
-            </tr>
-            <tr>
-                <td></td>
-                <td></td>
-                <td><strong>TOTAL</strong></td>
-                <td>{{ grand_total }}</td>
-            </tr>
-        </tbody>
-    </table>
+<h3 class="mb-5">Welcome, {{ username }}!</h3>
+<table class="table">
+  <thead>
+    <tr>
+      <th>Symbol</th>
+      <th>Shares</th>
+      <th>Price</th>
+      <th>TOTAL</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for user_info in portfolio %}
+    <tr>
+      <td>{{ user_info.symbol }}</td>
+      <td>{{ user_info.shares }}</td>
+      <td>{{ user_info.price }}</td>
+      <td>{{ user_info.total }}</td>
+    </tr>
+    {% endfor %}
+    <tr>
+      <td></td>
+      <td></td>
+      <td><strong>CASH</strong></td>
+      <td>{{ cash }}</td>
+    </tr>
+    <tr>
+      <td></td>
+      <td></td>
+      <td><strong>TOTAL</strong></td>
+      <td>{{ grand_total }}</td>
+    </tr>
+  </tbody>
+</table>
 
 {% endblock %}
