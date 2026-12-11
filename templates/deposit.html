@@ -1,7 +1,7 @@
 {% extends "layout.html" %} {% block title %} Deposit {% endblock %} {% block main %}
 
 <h3 class="mb-5">Deposit money</h3>
-<form action="/wallet" method="post">
+<form action="/deposit" method="post">
   <div class="mb-3">
     <select class="form-select mx-auto w-auto" id="bank_type" name="bank_type" required>
       {% for bank_type in bank_types %}
@@ -15,7 +15,8 @@
       class="form-control mx-auto w-auto"
       name="bank_no"
       placeholder=""
-      type="number"
+      type="text"
+      inputmode="numeric"
       id="bank_no"
     />
   </div>

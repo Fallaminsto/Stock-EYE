@@ -1,3 +1,4 @@
+import math
 import os
 
 from cs50 import SQL
@@ -368,43 +369,58 @@ def is_valid_bank_account(bank_type, number):
 @login_required
 def deposit():
     if request.method == "POST":
-        # Strip spaces/dashes people often type, e.g. "1234-5678-90"
-        bank_no = (request.form.get("bank_no") or "").replace(" ", "").replace("-", "")
-        bank_type = request.form.get("bank_type")
-        deposited_amount = request.form.get("cash_amount_added")
-
-        if not bank_type or bank_type not in BANK_ACCOUNT_LENGTHS:
-            return apology("Must provide bank type", 403)
-
-        if not bank_no:
-            return apology("Must provide a bank number", 403)
-
-        if not is_valid_bank_account(bank_type, bank_no):
-            return apology(
-                f"{bank_type} account numbers must be "
-                f"{BANK_ACCOUNT_LENGTHS[bank_type]} digits", 400
-            )
-
-        if not deposited_amount:
-            return apology("Must provide amount to deposit", 403)
-
         try:
+            # Strip spaces/dashes people often type, e.g. "1234-5678-90"
+            bank_no = (request.form.get("bank_no") or "").replace(" ", "").replace("-", "")
+            bank_type = request.form.get("bank_type")
+            deposited_amount = request.form.get("cash_amount_added")
+
+            if not bank_type or bank_type not in BANK_ACCOUNT_LENGTHS:
+                return apology("Must provide bank type", 403)
+
+            if not bank_no:
+                return apology("Must provide a bank number", 403)
+
+            if not is_valid_bank_account(bank_type, bank_no):
+                return apology(
+                    f"{bank_type} account numbers must be "
+                    f"{BANK_ACCOUNT_LENGTHS[bank_type]} digits", 400
+                )
+
+            if not deposited_amount:
+                return apology("Must provide amount to deposit", 403)
+
             amount = Decimal(deposited_amount)
+            if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
+                return apology("Must provide a valid amount to deposit", 400)
+
+            amount = float(amount)
+            if not math.isfinite(amount):
+                return apology("Must provide a valid amount to deposit", 400)
+
+            db.execute("BEGIN")
+            try:
+                db.execute(
+                    "UPDATE users SET cash = cash + ? WHERE id = ?",
+                    amount, session["user_id"]
+                )
+                db.execute(
+                    "INSERT INTO deposits (user_id, bank_type, amount, transacted) VALUES (?, ?, ?, ?)",
+                    session["user_id"], bank_type, amount, datetime.now()
+                )
+                db.execute("COMMIT")
+            except Exception:
+                try:
+                    db.execute("ROLLBACK")
+                except Exception:
+                    app.logger.exception("Could not roll back failed deposit transaction")
+                raise
+
+            return redirect("/")
         except InvalidOperation:
             return apology("Must provide a valid amount to deposit", 400)
-
-        if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
-            return apology("Must provide a valid amount to deposit", 400)
-
-        amount = float(amount)
-
-        db.execute("UPDATE users SET cash = cash + ? WHERE id = ?",
-                   amount, session["user_id"])
-        db.execute(
-            "INSERT INTO deposits (user_id, bank_type, amount, transacted) VALUES (?, ?, ?, ?)",
-            session["user_id"], bank_type, amount, datetime.now()
-        )
-
-        return redirect("/")
+        except Exception:
+            app.logger.exception("Failed to process deposit")
+            return apology("Could not process deposit", 500)
     else:
         return render_template("deposit.html", bank_types=list(BANK_ACCOUNT_LENGTHS))
