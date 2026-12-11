@@ -2,7 +2,7 @@
 <h3 class="mb-5">Buy a stock</h3>
 <p>Wallet: {{ user_cash }}</p>
 <form action="/buy" method="post">
-  <div class="mb-3">
+  <div class="tw:items-center mb-3 tw:relative tw:mx-auto tw:w-fit tw:flex tw:justify-center tw:flex-col">
     <input
       autocomplete="off"
       autofocus
@@ -10,11 +10,86 @@
       placeholder="Symbol"
       name="symbol"
       type="text"
+      id="symbol"
+      aria-controls="stock-suggestions"
+      aria-expanded="false"
     />
+
+    <div
+      class="tw:absolute tw:top-full tw:left-1/2 tw:z-50 tw:mt-1 tw:w-max tw:-translate-x-1/2 tw:max-h-[205px] tw:overflow-y-auto tw:bg-white tw:shadow-lg tw:rounded-md tw:text-left tw:list-none tw:p-0 tw:m-0 tw:hidden"
+      id="stock-suggestions"
+    ></div>
   </div>
   <div class="mb-3">
     <input autocomplete="off" class="form-control mx-auto w-auto" placeholder="Quantity" name="shares" type="number" />
   </div>
   <button class="btn btn-primary" type="submit">Buy</button>
 </form>
+<script>
+  const symbolInput = document.getElementById("symbol");
+  const suggestions = document.getElementById("stock-suggestions");
+  let searchTimeout;
+
+  symbolInput.addEventListener("input", () => {
+    clearTimeout(searchTimeout);
+    const query = symbolInput.value.trim();
+
+    if (!query) {
+      suggestions.replaceChildren();
+      suggestions.classList.add("tw:hidden");
+      symbolInput.setAttribute("aria-expanded", "false");
+      return;
+    }
+
+    searchTimeout = setTimeout(async () => {
+      try {
+        const response = await fetch(`/stock-symbols?q=${encodeURIComponent(query)}`);
+        if (!response.ok) {
+          throw new Error(`Stock search failed (${response.status})`);
+        }
+
+        const matches = await response.json();
+        if (symbolInput.value.trim() !== query) {
+          return;
+        }
+
+        if (matches.length === 0) {
+          suggestions.replaceChildren();
+          suggestions.classList.add("tw:hidden");
+          symbolInput.setAttribute("aria-expanded", "false");
+          return;
+        }
+
+        suggestions.replaceChildren(
+          ...matches.map((stock) => {
+            const item = document.createElement("li");
+            item.className =
+              "tw:px-3 tw:py-2 tw:truncate tw:cursor-pointer tw:hover:bg-gray-100 tw:border-b tw:border-gray-200 tw:last:border-b-0";
+            item.textContent = `${stock.symbol} - ${stock.name}`;
+            item.addEventListener("mousedown", (event) => {
+              event.preventDefault();
+              symbolInput.value = stock.symbol;
+              suggestions.replaceChildren();
+              suggestions.classList.add("tw:hidden");
+              symbolInput.setAttribute("aria-expanded", "false");
+            });
+            return item;
+          }),
+        );
+        suggestions.classList.remove("tw:hidden");
+        symbolInput.setAttribute("aria-expanded", "true");
+      } catch (error) {
+        console.error("Could not load stock suggestions.", error);
+      }
+    }, 150);
+  });
+
+  document.addEventListener("mousedown", (event) => {
+    if (!event.target.closest("#stock-suggestions") && event.target !== symbolInput) {
+      suggestions.replaceChildren();
+      suggestions.classList.add("tw:hidden");
+      symbolInput.setAttribute("aria-expanded", "false");
+    }
+  });
+</script>
 {% endblock %}

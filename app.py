@@ -1,7 +1,7 @@
 import os
 
 from cs50 import SQL
-from flask import Flask, redirect, render_template, request, session
+from flask import Flask, jsonify, redirect, render_template, request, session
 from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime
@@ -216,7 +216,42 @@ def quote():
         return render_template("quoted.html", name=stock["name"], price=usd(stock["price"]), symbol=stock["symbol"])
 
     else:
-        return render_template("quote.html", stocks=stocks)
+        return render_template("quote.html")
+
+
+@app.route("/stock-symbols")
+@login_required
+def stock_symbols():
+    """Return matching stock symbols for the quote form autocomplete."""
+    query = request.args.get("q", "").strip().casefold()
+    if not query:
+        return jsonify([])
+
+    matches = []
+    for stock in stocks:
+        symbol = stock["symbol"]
+        name = stock["name"]
+        symbol_lower = symbol.casefold()
+        name_lower = name.casefold()
+
+        if symbol_lower.startswith(query):
+            priority = 0
+        elif name_lower.startswith(query):
+            priority = 1
+        elif query in symbol_lower:
+            priority = 2
+        elif query in name_lower:
+            priority = 3
+        else:
+            continue
+
+        matches.append((priority, stock["rank"], symbol, name))
+
+    matches.sort()
+    return jsonify([
+        {"symbol": symbol, "name": name}
+        for _, _, symbol, name in matches[:10]
+    ])
 
 
 

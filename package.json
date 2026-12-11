@@ -1,0 +1,12 @@
+{
+  "name": "stock-eye",
+  "private": true,
+  "scripts": {
+    "build:tailwind": "tailwindcss -i ./tailwind.input.css -o ./static/tailwind.css --minify",
+    "watch:tailwind": "tailwindcss -i ./tailwind.input.css -o ./static/tailwind.css --watch"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.1.18",
+    "tailwindcss": "^4.1.18"
+  }
+}
