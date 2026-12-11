@@ -1,5 +1,6 @@
 {% extends "layout.html" %} {% block title %} Buy {% endblock %} {% block main %}
 <h3 class="mb-5">Buy a stock</h3>
+<p>Wallet: {{ user_cash }}</p>
 <form action="/buy" method="post">
   <div class="mb-3">
     <input

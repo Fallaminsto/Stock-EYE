@@ -6,6 +6,7 @@ from flask_session import Session
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
+from stock_symbols import STOCKS as stocks
 
 
 from helpers import apology, login_required, lookup, usd
@@ -122,7 +123,9 @@ def buy():
 
         return redirect("/")
     else:
-        return render_template("buy.html")
+        cash = db.execute("SELECT cash FROM users WHERE id = ?", session["user_id"])
+        user_cash = cash[0]["cash"]
+        return render_template("buy.html", user_cash=usd(user_cash))
 
 
 
@@ -213,7 +216,7 @@ def quote():
         return render_template("quoted.html", name=stock["name"], price=usd(stock["price"]), symbol=stock["symbol"])
 
     else:
-        return render_template("quote.html")
+        return render_template("quote.html", stocks=stocks)
 
 
 
@@ -326,9 +329,9 @@ def is_valid_bank_account(bank_type, number):
     )
 
 
-@app.route("/wallet", methods=["GET", "POST"])
+@app.route("/deposit", methods=["GET", "POST"])
 @login_required
-def wallet():
+def deposit():
     if request.method == "POST":
         # Strip spaces/dashes people often type, e.g. "1234-5678-90"
         bank_no = (request.form.get("bank_no") or "").replace(" ", "").replace("-", "")
@@ -369,4 +372,4 @@ def wallet():
 
         return redirect("/")
     else:
-        return render_template("wallet.html", bank_types=list(BANK_ACCOUNT_LENGTHS))
+        return render_template("deposit.html", bank_types=list(BANK_ACCOUNT_LENGTHS))
